@@ -31,9 +31,13 @@ CONDITIONS: dict[str, dict[str, Any]] = {
         "size": 9, "horizon": 100, "observation_mode": "global", "reward_mode": "sparse",
         "hypothesis": "Full map and position may reduce partial-observation memory demand.",
     },
-    "large_local_sparse": {
-        "size": 13, "horizon": 160, "observation_mode": "local", "reward_mode": "sparse",
-        "hypothesis": "A larger maze and longer horizon may increase the value of accumulated experience.",
+    "large_maze_sparse": {
+        "size": 13, "horizon": 100, "observation_mode": "local", "reward_mode": "sparse",
+        "hypothesis": "Changing maze size alone tests whether a larger spatial search area favors within-episode adaptation.",
+    },
+    "long_horizon_sparse": {
+        "size": 9, "horizon": 160, "observation_mode": "local", "reward_mode": "sparse",
+        "hypothesis": "Changing horizon alone tests whether additional time to accumulate and use experience favors MetODS.",
     },
 }
 
@@ -230,9 +234,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Compare memory architectures across controlled maze conditions."
     )
-    parser.add_argument("--seeds", default="1,2,3,4,5")
-    parser.add_argument("--episodes", type=int, default=2000)
-    parser.add_argument("--eval-episodes", type=int, default=100)
+    parser.add_argument("--seeds", default="1,2,3")
+    parser.add_argument("--episodes", type=int, default=1000)
+    parser.add_argument("--eval-episodes", type=int, default=50)
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--conditions", default=",".join(CONDITIONS))
     parser.add_argument("--agents", default="static_fc,gru_fc,metods")
@@ -366,6 +370,8 @@ def main() -> None:
     advantage_rows: list[dict[str, Any]] = []
     for condition_name in condition_names:
         for baseline_name in ("static_fc", "gru_fc"):
+            if "metods" not in agent_names or baseline_name not in agent_names:
+                continue
             deltas: dict[str, list[float]] = {
                 "success_rate_delta": [],
                 "first_reward_step_delta": [],
