@@ -1,11 +1,10 @@
-"""Static FC and MetODS-style dynamic-synapse policies."""
+"""Static, recurrent, and MetODS policy networks."""
 
 from __future__ import annotations
 
 import torch
 from torch import nn
 from torch.distributions import Categorical
-
 
 OBSERVATION_SIZE = 14
 ACTION_COUNT = 4
@@ -14,10 +13,10 @@ ACTION_COUNT = 4
 class StaticFCPolicy(nn.Module):
     """Memoryless multilayer perceptron policy."""
 
-    def __init__(self, hidden_size: int = 64) -> None:
+    def __init__(self, input_size: int = OBSERVATION_SIZE, hidden_size: int = 64) -> None:
         super().__init__()
         self.network = nn.Sequential(
-            nn.Linear(OBSERVATION_SIZE, hidden_size),
+            nn.Linear(input_size, hidden_size),
             nn.Tanh(),
             nn.Linear(hidden_size, ACTION_COUNT),
         )
@@ -33,10 +32,38 @@ class StaticFCPolicy(nn.Module):
         return self.network(observation), None
 
 
+class RecurrentFCPolicy(nn.Module):
+    """GRU baseline that controls for generic persistent neural memory."""
+
+    def __init__(self, input_size: int = OBSERVATION_SIZE, hidden_size: int = 64) -> None:
+        super().__init__()
+        self.hidden_size = hidden_size
+        self.input_layer = nn.Linear(input_size, hidden_size)
+        self.recurrent = nn.GRUCell(hidden_size, hidden_size)
+        self.readout = nn.Linear(hidden_size, ACTION_COUNT)
+
+    def initial_state(self) -> torch.Tensor:
+        return next(self.parameters()).new_zeros(self.hidden_size)
+
+    def forward(
+        self,
+        observation: torch.Tensor,
+        state: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        embedded = torch.tanh(self.input_layer(observation))
+        next_state = self.recurrent(embedded, state)
+        return self.readout(next_state), next_state
+
+
 class MetODSPolicy(nn.Module):
     """Single dynamic synaptic layer following the MetODS recursive rule."""
 
-    def __init__(self, neuron_count: int = 32, recursion_depth: int = 2) -> None:
+    def __init__(
+        self,
+        neuron_count: int = 32,
+        recursion_depth: int = 2,
+        input_size: int = OBSERVATION_SIZE,
+    ) -> None:
         super().__init__()
         if neuron_count < 4:
             raise ValueError("neuron_count must be at least 4")
@@ -45,7 +72,7 @@ class MetODSPolicy(nn.Module):
 
         self.neuron_count = neuron_count
         self.recursion_depth = recursion_depth
-        self.embedding = nn.Linear(OBSERVATION_SIZE, neuron_count)
+        self.embedding = nn.Linear(input_size, neuron_count)
         self.readout = nn.Linear(neuron_count, ACTION_COUNT)
         self.plasticity = nn.Parameter(torch.empty(neuron_count, neuron_count))
         nn.init.normal_(self.plasticity, mean=0.0, std=0.01)
@@ -60,12 +87,7 @@ class MetODSPolicy(nn.Module):
                 self.beta[step, step + 1] = 0.01
 
     def initial_state(self) -> torch.Tensor:
-        return torch.zeros(
-            self.neuron_count,
-            self.neuron_count,
-            dtype=self.plasticity.dtype,
-            device=self.plasticity.device,
-        )
+        return self.plasticity.new_zeros(self.neuron_count, self.neuron_count)
 
     def forward(
         self,
@@ -80,8 +102,7 @@ class MetODSPolicy(nn.Module):
             next_activation = read_value * self.kappa[step, step + 1]
             for previous in range(step + 1):
                 next_activation = (
-                    next_activation
-                    + self.kappa[step, previous] * activations[previous]
+                    next_activation + self.kappa[step, previous] * activations[previous]
                 )
 
             write_value = self.plasticity * torch.outer(
@@ -90,15 +111,13 @@ class MetODSPolicy(nn.Module):
             next_synapses = self.beta[step, step + 1] * write_value
             for previous in range(step + 1):
                 next_synapses = (
-                    next_synapses
-                    + self.beta[step, previous] * synapses[previous]
+                    next_synapses + self.beta[step, previous] * synapses[previous]
                 )
 
             activations.append(next_activation)
             synapses.append(next_synapses)
 
-        logits = self.readout(activations[-1])
-        return logits, synapses[-1]
+        return self.readout(activations[-1]), synapses[-1]
 
 
 def sample_action(
@@ -106,10 +125,7 @@ def sample_action(
     deterministic: bool = False,
 ) -> tuple[int, torch.Tensor, torch.Tensor]:
     distribution = Categorical(logits=logits)
-    if deterministic:
-        action_tensor = torch.argmax(logits)
-    else:
-        action_tensor = distribution.sample()
+    action_tensor = torch.argmax(logits) if deterministic else distribution.sample()
     return (
         int(action_tensor.item()),
         distribution.log_prob(action_tensor),
