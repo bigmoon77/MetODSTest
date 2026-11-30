@@ -134,7 +134,10 @@ class MazeEnv:
         self.steps = 0
         self.total_reward = 0.0
         self.first_reward_step = None
-        self._previous_distance = self._distance_to_goal(self.position)
+        self._previous_distance = (
+            self._distance_to_goal(self.position)
+            if self.reward_mode == "dense" else 0
+        )
         return self.observe()
 
     def observe(self) -> torch.Tensor:
@@ -183,8 +186,9 @@ class MazeEnv:
 
         self.steps += 1
         reward = 0.0
-        new_distance = self._distance_to_goal(self.position)
+        new_distance = old_distance
         if self.reward_mode == "dense":
+            new_distance = self._distance_to_goal(self.position)
             reward += 0.1 * (old_distance - new_distance)
 
         if self.position == self.goal:
@@ -193,9 +197,11 @@ class MazeEnv:
                 self.first_reward_step = self.steps
             candidates = [cell for cell in self.free_cells if cell != self.goal]
             self.position = self._rng.choice(candidates)
-            new_distance = self._distance_to_goal(self.position)
+            if self.reward_mode == "dense":
+                new_distance = self._distance_to_goal(self.position)
 
-        self._previous_distance = new_distance
+        if self.reward_mode == "dense":
+            self._previous_distance = new_distance
         self.previous_action = action
         self.previous_reward = reward
         self.total_reward += reward
