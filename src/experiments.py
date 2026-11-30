@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import math
 import random
 import statistics
 from datetime import datetime, timezone
@@ -357,6 +356,56 @@ def main() -> None:
          "first_reward_step_mean", "first_reward_step_std",
          "cumulative_reward_mean", "cumulative_reward_std"],
     )
+
+    # Positive deltas consistently mean that MetODS is better.
+    by_run: dict[tuple[str, int], dict[str, dict[str, Any]]] = {}
+    for row in run_rows:
+        by_run.setdefault((str(row["condition"]), int(row["seed"])), {})[
+            str(row["agent"])
+        ] = row
+    advantage_rows: list[dict[str, Any]] = []
+    for condition_name in condition_names:
+        for baseline_name in ("static_fc", "gru_fc"):
+            deltas: dict[str, list[float]] = {
+                "success_rate_delta": [],
+                "first_reward_step_delta": [],
+                "cumulative_reward_delta": [],
+            }
+            for seed in seeds:
+                pair = by_run.get((condition_name, seed), {})
+                if "metods" not in pair or baseline_name not in pair:
+                    continue
+                metods_result = pair["metods"]
+                baseline_result = pair[baseline_name]
+                deltas["success_rate_delta"].append(
+                    float(metods_result["success_rate"]) - float(baseline_result["success_rate"])
+                )
+                deltas["first_reward_step_delta"].append(
+                    float(baseline_result["first_reward_step"]) - float(metods_result["first_reward_step"])
+                )
+                deltas["cumulative_reward_delta"].append(
+                    float(metods_result["cumulative_reward"]) - float(baseline_result["cumulative_reward"])
+                )
+            row: dict[str, Any] = {
+                "condition": condition_name,
+                "comparison": f"metods_vs_{baseline_name}",
+                "seed_count": len(deltas["success_rate_delta"]),
+            }
+            for metric_name, samples in deltas.items():
+                row[f"{metric_name}_mean"] = statistics.fmean(samples) if samples else 0.0
+                row[f"{metric_name}_std"] = (
+                    statistics.stdev(samples) if len(samples) > 1 else 0.0
+                )
+            advantage_rows.append(row)
+    write_csv(
+        args.output_dir / "advantages.csv",
+        advantage_rows,
+        ["condition", "comparison", "seed_count",
+         "success_rate_delta_mean", "success_rate_delta_std",
+         "first_reward_step_delta_mean", "first_reward_step_delta_std",
+         "cumulative_reward_delta_mean", "cumulative_reward_delta_std"],
+    )
+
     write_csv(
         args.output_dir / "learning_curves.csv",
         curve_rows,
