@@ -257,6 +257,8 @@ def main() -> None:
     agent_names = [value.strip() for value in args.agents.split(",") if value.strip()]
     if not seeds:
         raise ValueError("at least one seed is required")
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("training seeds must be unique")
     if args.episodes < 1 or args.eval_episodes < 1 or args.eval_interval < 1:
         raise ValueError("episode counts and evaluation interval must be positive")
     if args.learning_rate <= 0.0 or args.entropy_coefficient < 0.0:
@@ -344,6 +346,28 @@ def main() -> None:
                     **metrics,
                 })
                 completed_runs += 1
+                # Persist progress after every completed run so interrupted studies
+                # still retain completed runs and all learning-curve checkpoints.
+                write_csv(
+                    args.output_dir / "runs.csv",
+                    run_rows,
+                    ["condition", "agent", "seed", "parameter_count",
+                     "success_rate", "first_reward_step", "cumulative_reward"],
+                )
+                write_csv(
+                    args.output_dir / "summary.csv",
+                    summarize(run_rows),
+                    ["condition", "agent", "seed_count",
+                     "success_rate_mean", "success_rate_std",
+                     "first_reward_step_mean", "first_reward_step_std",
+                     "cumulative_reward_mean", "cumulative_reward_std"],
+                )
+                write_csv(
+                    args.output_dir / "learning_curves.csv",
+                    curve_rows,
+                    ["condition", "agent", "seed", "episode",
+                     "success_rate", "first_reward_step", "cumulative_reward"],
+                )
                 print(f"completed_runs={completed_runs}/{total_runs}", flush=True)
 
     write_csv(
