@@ -2,7 +2,7 @@ import unittest
 
 import torch
 
-from src.agents import MetODSPolicy, StaticFCPolicy
+from src.agents import MetODSPolicy, RecurrentFCPolicy, StaticFCPolicy
 
 
 class PolicyTests(unittest.TestCase):
@@ -11,6 +11,19 @@ class PolicyTests(unittest.TestCase):
         logits, state = policy(torch.zeros(14), policy.initial_state())
         self.assertEqual(tuple(logits.shape), (4,))
         self.assertIsNone(state)
+
+    def test_recurrent_policy_carries_state(self) -> None:
+        policy = RecurrentFCPolicy(input_size=14, hidden_size=16)
+        initial_state = policy.initial_state()
+        logits, updated_state = policy(torch.ones(14), initial_state)
+        self.assertEqual(tuple(logits.shape), (4,))
+        self.assertEqual(tuple(updated_state.shape), (16,))
+        self.assertFalse(torch.equal(initial_state, updated_state))
+
+    def test_global_input_dimensions_are_supported(self) -> None:
+        policy = MetODSPolicy(neuron_count=8, recursion_depth=2, input_size=167)
+        logits, _ = policy(torch.ones(167), policy.initial_state())
+        self.assertEqual(tuple(logits.shape), (4,))
 
     def test_metods_updates_dynamic_state(self) -> None:
         policy = MetODSPolicy(neuron_count=8, recursion_depth=2)
