@@ -15,7 +15,7 @@ The GRU comparison is important: if MetODS beats Static FC but not GRU-FC, the r
 Python 3.10+ and PyTorch are required. NumPy is included to avoid PyTorch's optional NumPy initialization warning and to support future analysis tools.
 
 ```bash
-python -m pip install -r requirements.txt
+py -m pip install -r requirements.txt
 ```
 
 ## Existing single-condition run
@@ -23,7 +23,7 @@ python -m pip install -r requirements.txt
 The original quick experiment remains available:
 
 ```bash
-python -m src.train --agent both --episodes 2000 --eval-episodes 100
+py -m src.train --agent both --episodes 2000 --eval-episodes 100
 ```
 
 ## Multi-condition research run
@@ -31,19 +31,19 @@ python -m src.train --agent both --episodes 2000 --eval-episodes 100
 A quick smoke-scale study:
 
 ```bash
-python -m src.experiments --seeds 1,2 --episodes 300 --eval-episodes 30 --eval-interval 100 --conditions local_sparse,global_sparse --agents static_fc,gru_fc,metods
+py -m src.experiments --seeds 1,2 --episodes 300 --eval-episodes 30 --eval-interval 100 --conditions local_sparse,global_sparse --agents static_fc,gru_fc,metods
 ```
 
 A broader comparison with five independent training seeds:
 
 ```bash
-python -m src.experiments --seeds 1,2,3,4,5 --episodes 2000 --eval-episodes 100 --eval-interval 100
+py -m src.experiments --seeds 1,2,3,4,5 --episodes 2000 --eval-episodes 100 --eval-interval 100
 ```
 
 Choose conditions or agents:
 
 ```bash
-python -m src.experiments --conditions local_sparse,local_dense --agents static_fc,gru_fc,metods
+py -m src.experiments --conditions local_sparse,local_dense --agents static_fc,gru_fc,metods
 ```
 
 Available conditions:
@@ -64,9 +64,9 @@ The goal remains hidden in all conditions. Dense reward adds a small shortest-pa
 The output directory (default `results/condition_study/`) contains:
 
 - `experiment.json`: complete run configuration, hypotheses, device, PyTorch version, seeds, and hyperparameters.
-- `runs.csv`: final evaluation result for every condition × agent × training seed, including parameter count.
+- `runs.csv`: final evaluation result for every condition × agent × training seed, including parameter count and dead-end exploration metrics.
 - `summary.csv`: mean and standard deviation across training seeds for each condition and agent.
-- `advantages.csv`: MetODS minus each baseline for success/reward, and baseline minus MetODS for first-reward steps. Positive values favor MetODS.
+- `advantages.csv`: MetODS minus each baseline for success/reward, baseline minus MetODS for first-reward steps, and baseline minus MetODS for dead-end revisits. Positive values favor MetODS.
 - `learning_curves.csv`: evaluation history throughout training, retaining condition, agent, and seed.
 - `<condition>/<agent>/seed_<N>/model.pt`: trained model checkpoint.
 
@@ -86,7 +86,7 @@ Do not judge from one run or from Static FC alone.
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -v
+py -m unittest discover -s tests -v
 ```
 
 See [docs/design.md](docs/design.md) for the detailed experimental rationale and interpretation rules, and [docs/experiments/dead_end_memory.md](docs/experiments/dead_end_memory.md) for the dead-end memory protocol.

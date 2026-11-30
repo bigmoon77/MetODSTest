@@ -66,7 +66,7 @@ For every condition × agent × training seed:
 Files:
 - `runs.csv`: final metrics per independent run.
 - `summary.csv`: mean and standard deviation across training seeds.
-- `advantages.csv`: per-condition MetODS advantage over Static FC and GRU-FC. Positive success/reward deltas favor MetODS; positive first-reward-step delta is defined as baseline minus MetODS, so positive also favors MetODS.
+- `advantages.csv`: per-condition MetODS advantage over Static FC and GRU-FC. Positive success/reward deltas favor MetODS; positive first-reward-step and dead-end-revisit deltas are defined as baseline minus MetODS, so positive also favors MetODS.
 - `learning_curves.csv`: periodic evaluation metrics, retaining seed and condition.
 - `experiment.json`: all experiment settings and condition hypotheses.
 - Per-run `model.pt`: trained policy checkpoint.
