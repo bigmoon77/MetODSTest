@@ -75,9 +75,7 @@ class MetODSPolicy(nn.Module):
         synapses: list[torch.Tensor] = [state]
 
         for step in range(self.recursion_depth):
-            read_value = torch.tanh(
-                synapses[step] @ activations[step]
-            )
+            read_value = torch.tanh(synapses[step] @ activations[step])
             next_activation = read_value * self.kappa[step, step + 1]
             for previous in range(step + 1):
                 next_activation = (
@@ -105,10 +103,14 @@ class MetODSPolicy(nn.Module):
 def sample_action(
     logits: torch.Tensor,
     deterministic: bool = False,
-) -> tuple[int, torch.Tensor]:
+) -> tuple[int, torch.Tensor, torch.Tensor]:
     distribution = Categorical(logits=logits)
     if deterministic:
         action_tensor = torch.argmax(logits)
     else:
         action_tensor = distribution.sample()
-    return int(action_tensor.item()), distribution.log_prob(action_tensor)
+    return (
+        int(action_tensor.item()),
+        distribution.log_prob(action_tensor),
+        distribution.entropy(),
+    )
