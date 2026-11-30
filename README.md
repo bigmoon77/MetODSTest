@@ -55,6 +55,7 @@ Available conditions:
 | `global_sparse` | Full map + agent position | Goal only | 9x9, 100 steps | Does removing spatial partial observability reduce the need for memory? |
 | `large_maze_sparse` | Local 3x3 | Goal only | 13x13, 100 steps | Does maze size alone increase the value of accumulated experience? |
 | `long_horizon_sparse` | Local 3x3 | Goal only | 9x9, 160 steps | Does a longer episode alone favor within-episode adaptation? |
+| `dead_end_memory` | Local 3x3 | Hidden fixed goal; revisit penalty | 9x9, 160 steps | Does persistent memory reduce repeated dead-end exploration? |
 
 The goal remains hidden in all conditions. Dense reward adds a small shortest-path-distance progress signal; the +10 goal reward remains. Cross-condition cumulative rewards should not be compared directly because reward scales differ.
 
@@ -69,7 +70,7 @@ The output directory (default `results/condition_study/`) contains:
 - `learning_curves.csv`: evaluation history throughout training, retaining condition, agent, and seed.
 - `<condition>/<agent>/seed_<N>/model.pt`: trained model checkpoint.
 
-The evaluation mazes are deterministic and shared across agents within the same condition and seed. Training seeds are independent. Evaluation is deterministic (argmax action selection).
+The evaluation mazes are deterministic and shared across agents within the same condition and seed. Training seeds are independent. Evaluation is deterministic (argmax action selection). The dead_end_memory task keeps the goal fixed for the episode, does not relocate the agent after success, and records unique dead ends and revisits. Re-entering an already discovered dead end incurs a penalty. The dead-end metrics are zero for the other conditions.
 
 ## How to decide that a condition favors MetODS
 
@@ -88,7 +89,7 @@ Do not judge from one run or from Static FC alone.
 python -m unittest discover -s tests -v
 ```
 
-See [docs/design.md](docs/design.md) for the detailed experimental rationale and interpretation rules.
+See [docs/design.md](docs/design.md) for the detailed experimental rationale and interpretation rules, and [docs/experiments/dead_end_memory.md](docs/experiments/dead_end_memory.md) for the dead-end memory protocol.
 
 ## Reference
 

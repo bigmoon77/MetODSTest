@@ -25,6 +25,6 @@ jobs:
           --episodes 2
           --eval-episodes 2
           --eval-interval 1
-          --conditions local_sparse,global_sparse
+          --conditions local_sparse,global_sparse,dead_end_memory
           --agents static_fc,gru_fc,metods
           --output-dir test-results

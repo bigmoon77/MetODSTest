@@ -15,6 +15,7 @@ import torch
 from torch import nn
 
 from src.agents import MetODSPolicy, RecurrentFCPolicy, StaticFCPolicy, sample_action
+from src.dead_end_maze import DeadEndMazeEnv
 from src.maze import MazeEnv
 
 
@@ -38,6 +39,11 @@ CONDITIONS: dict[str, dict[str, Any]] = {
     "long_horizon_sparse": {
         "size": 9, "horizon": 160, "observation_mode": "local", "reward_mode": "sparse",
         "hypothesis": "Changing horizon alone tests whether additional time to accumulate and use experience favors MetODS.",
+    },
+    "dead_end_memory": {
+        "size": 9, "horizon": 160, "observation_mode": "local", "reward_mode": "sparse",
+        "task_mode": "dead_end_memory",
+        "hypothesis": "A fixed hidden goal and measurable dead-end revisits test whether within-episode memory helps avoid repeating failed exploration.",
     },
 }
 
@@ -78,10 +84,13 @@ def run_episode(
     device: torch.device,
     deterministic: bool = False,
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[float], dict[str, float]]:
-    environment = MazeEnv(seed=seed, **{
-        key: condition[key]
-        for key in ("size", "horizon", "observation_mode", "reward_mode")
-    })
+    if condition.get("task_mode") == "dead_end_memory":
+        environment = DeadEndMazeEnv(size=condition["size"], horizon=condition["horizon"], seed=seed)
+    else:
+        environment = MazeEnv(seed=seed, **{
+            key: condition[key]
+            for key in ("size", "horizon", "observation_mode", "reward_mode")
+        })
     observation = environment.reset()
     state = policy.initial_state()
     log_probabilities: list[torch.Tensor] = []
@@ -107,6 +116,11 @@ def run_episode(
         ),
         "success": float(environment.first_reward_step is not None),
         "cumulative_reward": environment.total_reward,
+        "dead_end_visits": float(getattr(environment, "dead_end_visits", 0)),
+        "dead_end_revisits": float(getattr(environment, "dead_end_revisits", 0)),
+        "unique_dead_ends": float(getattr(environment, "unique_dead_end_count", 0)),
+        "total_dead_ends": float(getattr(environment, "total_dead_end_count", 0)),
+        "visited_cell_ratio": float(getattr(environment, "visited_cell_ratio", 0.0)),
     }
     return log_probabilities, entropies, rewards, metrics
 
@@ -134,9 +148,12 @@ def evaluate(
     seed: int,
     device: torch.device,
 ) -> dict[str, float]:
-    values: dict[str, list[float]] = {
-        "success_rate": [], "first_reward_step": [], "cumulative_reward": []
-    }
+    metric_names = (
+        "success_rate", "first_reward_step", "cumulative_reward",
+        "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
+        "total_dead_ends", "visited_cell_ratio",
+    )
+    values: dict[str, list[float]] = {name: [] for name in metric_names}
     for episode in range(episodes):
         _, _, _, metrics = run_episode(
             policy, condition, seed + episode, device, deterministic=True
@@ -144,6 +161,8 @@ def evaluate(
         values["success_rate"].append(metrics["success"])
         values["first_reward_step"].append(metrics["first_reward_step"])
         values["cumulative_reward"].append(metrics["cumulative_reward"])
+        for name in metric_names[3:]:
+            values[name].append(metrics[name])
     return {name: statistics.fmean(samples) for name, samples in values.items()}
 
 
@@ -212,7 +231,11 @@ def write_csv(path: Path, rows: list[dict[str, Any]], fields: list[str]) -> None
 
 
 def summarize(run_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    metrics = ("success_rate", "first_reward_step", "cumulative_reward")
+    metrics = (
+        "success_rate", "first_reward_step", "cumulative_reward",
+        "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
+        "total_dead_ends", "visited_cell_ratio",
+    )
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in run_rows:
         groups.setdefault((str(row["condition"]), str(row["agent"])), []).append(row)
@@ -352,7 +375,9 @@ def main() -> None:
                     args.output_dir / "runs.csv",
                     run_rows,
                     ["condition", "agent", "seed", "parameter_count",
-                     "success_rate", "first_reward_step", "cumulative_reward"],
+                     "success_rate", "first_reward_step", "cumulative_reward",
+         "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
+         "total_dead_ends", "visited_cell_ratio"],
                 )
                 write_csv(
                     args.output_dir / "summary.csv",
@@ -360,13 +385,20 @@ def main() -> None:
                     ["condition", "agent", "seed_count",
                      "success_rate_mean", "success_rate_std",
                      "first_reward_step_mean", "first_reward_step_std",
-                     "cumulative_reward_mean", "cumulative_reward_std"],
+                     "cumulative_reward_mean", "cumulative_reward_std",
+         "dead_end_visits_mean", "dead_end_visits_std",
+         "dead_end_revisits_mean", "dead_end_revisits_std",
+         "unique_dead_ends_mean", "unique_dead_ends_std",
+         "total_dead_ends_mean", "total_dead_ends_std",
+         "visited_cell_ratio_mean", "visited_cell_ratio_std"],
                 )
                 write_csv(
                     args.output_dir / "learning_curves.csv",
                     curve_rows,
                     ["condition", "agent", "seed", "episode",
-                     "success_rate", "first_reward_step", "cumulative_reward"],
+                     "success_rate", "first_reward_step", "cumulative_reward",
+         "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
+         "total_dead_ends", "visited_cell_ratio"],
                 )
                 print(f"completed_runs={completed_runs}/{total_runs}", flush=True)
 
@@ -374,7 +406,9 @@ def main() -> None:
         args.output_dir / "runs.csv",
         run_rows,
         ["condition", "agent", "seed", "parameter_count",
-         "success_rate", "first_reward_step", "cumulative_reward"],
+         "success_rate", "first_reward_step", "cumulative_reward",
+         "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
+         "total_dead_ends", "visited_cell_ratio"],
     )
     write_csv(
         args.output_dir / "summary.csv",
@@ -382,7 +416,12 @@ def main() -> None:
         ["condition", "agent", "seed_count",
          "success_rate_mean", "success_rate_std",
          "first_reward_step_mean", "first_reward_step_std",
-         "cumulative_reward_mean", "cumulative_reward_std"],
+         "cumulative_reward_mean", "cumulative_reward_std",
+         "dead_end_visits_mean", "dead_end_visits_std",
+         "dead_end_revisits_mean", "dead_end_revisits_std",
+         "unique_dead_ends_mean", "unique_dead_ends_std",
+         "total_dead_ends_mean", "total_dead_ends_std",
+         "visited_cell_ratio_mean", "visited_cell_ratio_std"],
     )
 
     # Positive deltas consistently mean that MetODS is better.
@@ -400,6 +439,7 @@ def main() -> None:
                 "success_rate_delta": [],
                 "first_reward_step_delta": [],
                 "cumulative_reward_delta": [],
+                "dead_end_revisits_delta": [],
             }
             for seed in seeds:
                 pair = by_run.get((condition_name, seed), {})
@@ -415,6 +455,10 @@ def main() -> None:
                 )
                 deltas["cumulative_reward_delta"].append(
                     float(metods_result["cumulative_reward"]) - float(baseline_result["cumulative_reward"])
+                )
+                # Positive revisit deltas mean MetODS revisited fewer dead ends.
+                deltas["dead_end_revisits_delta"].append(
+                    float(baseline_result["dead_end_revisits"]) - float(metods_result["dead_end_revisits"])
                 )
             row: dict[str, Any] = {
                 "condition": condition_name,
@@ -433,14 +477,17 @@ def main() -> None:
         ["condition", "comparison", "seed_count",
          "success_rate_delta_mean", "success_rate_delta_std",
          "first_reward_step_delta_mean", "first_reward_step_delta_std",
-         "cumulative_reward_delta_mean", "cumulative_reward_delta_std"],
+         "cumulative_reward_delta_mean", "cumulative_reward_delta_std",
+         "dead_end_revisits_delta_mean", "dead_end_revisits_delta_std"],
     )
 
     write_csv(
         args.output_dir / "learning_curves.csv",
         curve_rows,
         ["condition", "agent", "seed", "episode",
-         "success_rate", "first_reward_step", "cumulative_reward"],
+         "success_rate", "first_reward_step", "cumulative_reward",
+         "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
+         "total_dead_ends", "visited_cell_ratio"],
     )
     print(f"results_saved={args.output_dir.resolve()}", flush=True)
 
