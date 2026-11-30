@@ -1,42 +1,85 @@
 # MetODS Maze Experiment
 
-A small research sandbox for comparing a static fully connected policy with a MetODS-style self-modifying policy on partially observable maze navigation.
+A research sandbox for discovering **which task conditions favor MetODS-style self-modifying networks**, and recording the conditions under which that advantage appears.
 
-## Experiment
+The experiment compares three policies:
 
-- Generate a fresh connected 9x9 maze for every episode.
-- Expose only the agent's local 3x3 wall view, previous action, and previous reward.
-- Keep the goal hidden; reaching it yields +10 and relocates the agent to a random free cell.
-- Compare a memoryless FC policy with a policy whose synaptic matrix changes recursively during an episode.
-- Train the policies with episodic policy gradients and evaluate on independent maze seeds.
+- **Static FC**: memoryless feed-forward baseline.
+- **GRU-FC**: recurrent baseline with ordinary hidden-state memory. This controls for the general benefit of recurrence.
+- **MetODS**: policy with an episode-persistent, dynamically updated synaptic matrix.
 
-The MetODS update follows the recursive read/write structure from Chalvidal et al. (NeurIPS 2022). This is a small educational implementation, not an exact reproduction of the paper's maze benchmark.
+The GRU comparison is important: if MetODS beats Static FC but not GRU-FC, the result supports the value of memory in general, not a unique advantage of MetODS's synaptic update rule.
 
-## Setup
+## Install
 
-Python 3.10+ and PyTorch are required.
+Python 3.10+ and PyTorch are required. NumPy is included to avoid PyTorch's optional NumPy initialization warning and to support future analysis tools.
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-## Run the experiment
+## Existing single-condition run
 
-Train both agents:
+The original quick experiment remains available:
 
 ```bash
 python -m src.train --agent both --episodes 2000 --eval-episodes 100
 ```
 
-Choose one agent, recursion depth, neuron count, or device:
+## Multi-condition research run
+
+A quick smoke-scale study:
 
 ```bash
-python -m src.train --agent metods --recursion-depth 2 --neurons 32 --device auto
+python -m src.experiments --seeds 1,2 --episodes 300 --eval-episodes 30 --eval-interval 100
 ```
 
-Use `--device cpu` to force CPU execution or `--device cuda` to require CUDA.
+A more useful comparison:
 
-Training progress is printed to the console. The `results/` directory receives one evaluation CSV and one PyTorch checkpoint per agent.
+```bash
+python -m src.experiments --seeds 1,2,3,4,5 --episodes 2000 --eval-episodes 100 --eval-interval 100
+```
+
+Choose conditions or agents:
+
+```bash
+python -m src.experiments --conditions local_sparse,local_dense --agents static_fc,gru_fc,metods
+```
+
+Available conditions:
+
+| Condition | Observation | Reward | Maze | Question |
+|---|---|---|---|---|
+| `local_sparse` | Local 3x3 | Goal only | 9x9, 100 steps | Reference task |
+| `local_dense` | Local 3x3 | Goal + distance progress | 9x9, 100 steps | Does dense feedback reduce MetODS's advantage? |
+| `global_sparse` | Full map + agent position | Goal only | 9x9, 100 steps | Does removing spatial partial observability reduce the need for memory? |
+| `large_local_sparse` | Local 3x3 | Goal only | 13x13, 160 steps | Does a larger navigation problem increase the value of accumulated experience? |
+
+The goal remains hidden in all conditions. Dense reward adds a small shortest-path-distance progress signal; the +10 goal reward remains. Cross-condition cumulative rewards should not be compared directly because reward scales differ.
+
+## Recorded results
+
+The output directory (default `results/condition_study/`) contains:
+
+- `experiment.json`: complete run configuration, hypotheses, device, PyTorch version, seeds, and hyperparameters.
+- `runs.csv`: final evaluation result for every condition × agent × training seed, including parameter count.
+- `summary.csv`: mean and standard deviation across training seeds for each condition and agent.
+- `advantages.csv`: MetODS minus each baseline for success/reward, and baseline minus MetODS for first-reward steps. Positive values favor MetODS.
+- `learning_curves.csv`: evaluation history throughout training, retaining condition, agent, and seed.
+- `<condition>/<agent>/seed_<N>/model.pt`: trained model checkpoint.
+
+The evaluation mazes are deterministic and shared across agents within the same condition and seed. Training seeds are independent. Evaluation is deterministic (argmax action selection).
+
+## How to decide that a condition favors MetODS
+
+Do not judge from one run or from Static FC alone.
+
+1. Compare MetODS against Static FC to measure the total advantage over a memoryless policy.
+2. Compare MetODS against GRU-FC to test whether the advantage is specific to dynamic synapses.
+3. Check whether the sign of the advantage is consistent across independent training seeds.
+4. Inspect standard deviations and learning curves. A higher final mean with unstable runs is weak evidence.
+5. Only compare cumulative reward within the same reward condition. Compare success rate and first-reward step across conditions with care.
+6. Treat the result as preliminary when only two or three seeds are used. Increase the seed count before making a strong claim.
 
 ## Tests
 
@@ -44,7 +87,7 @@ Training progress is printed to the console. The `results/` directory receives o
 python -m unittest discover -s tests -v
 ```
 
-See [docs/design.md](docs/design.md) for task details, metrics, interpretation, and follow-up experiments.
+See [docs/design.md](docs/design.md) for the detailed experimental rationale and interpretation rules.
 
 ## Reference
 
