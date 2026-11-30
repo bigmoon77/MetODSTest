@@ -34,7 +34,7 @@ A quick smoke-scale study:
 python -m src.experiments --seeds 1,2 --episodes 300 --eval-episodes 30 --eval-interval 100
 ```
 
-A more useful comparison:
+A broader comparison with five independent training seeds:
 
 ```bash
 python -m src.experiments --seeds 1,2,3,4,5 --episodes 2000 --eval-episodes 100 --eval-interval 100
@@ -53,7 +53,7 @@ Available conditions:
 | `local_sparse` | Local 3x3 | Goal only | 9x9, 100 steps | Reference task |
 | `local_dense` | Local 3x3 | Goal + distance progress | 9x9, 100 steps | Does dense feedback reduce MetODS's advantage? |
 | `global_sparse` | Full map + agent position | Goal only | 9x9, 100 steps | Does removing spatial partial observability reduce the need for memory? |
-| `large_local_sparse` | Local 3x3 | Goal only | 13x13, 160 steps | Does a larger navigation problem increase the value of accumulated experience? |
+| `large_maze_sparse` | Local 3x3 | Goal only | 13x13, 100 steps | Does maze size alone increase the value of accumulated experience? |\n| `long_horizon_sparse` | Local 3x3 | Goal only | 9x9, 160 steps | Does a longer episode alone favor within-episode adaptation? |
 
 The goal remains hidden in all conditions. Dense reward adds a small shortest-path-distance progress signal; the +10 goal reward remains. Cross-condition cumulative rewards should not be compared directly because reward scales differ.
 
