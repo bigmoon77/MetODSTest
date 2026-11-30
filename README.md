@@ -53,7 +53,8 @@ Available conditions:
 | `local_sparse` | Local 3x3 | Goal only | 9x9, 100 steps | Reference task |
 | `local_dense` | Local 3x3 | Goal + distance progress | 9x9, 100 steps | Does dense feedback reduce MetODS's advantage? |
 | `global_sparse` | Full map + agent position | Goal only | 9x9, 100 steps | Does removing spatial partial observability reduce the need for memory? |
-| `large_maze_sparse` | Local 3x3 | Goal only | 13x13, 100 steps | Does maze size alone increase the value of accumulated experience? |\n| `long_horizon_sparse` | Local 3x3 | Goal only | 9x9, 160 steps | Does a longer episode alone favor within-episode adaptation? |
+| `large_maze_sparse` | Local 3x3 | Goal only | 13x13, 100 steps | Does maze size alone increase the value of accumulated experience? |
+| `long_horizon_sparse` | Local 3x3 | Goal only | 9x9, 160 steps | Does a longer episode alone favor within-episode adaptation? |
 
 The goal remains hidden in all conditions. Dense reward adds a small shortest-path-distance progress signal; the +10 goal reward remains. Cross-condition cumulative rewards should not be compared directly because reward scales differ.
 
