@@ -54,7 +54,8 @@ class MetODSPolicy(nn.Module):
         self.beta = nn.Parameter(torch.zeros(recursion_depth, recursion_depth + 1))
         with torch.no_grad():
             for step in range(recursion_depth):
-                self.kappa[step, step + 1] = 1.0
+                self.kappa[step, 0] = 1.0
+                self.kappa[step, step + 1] = 0.1
                 self.beta[step, step] = 1.0
                 self.beta[step, step + 1] = 0.01
 
