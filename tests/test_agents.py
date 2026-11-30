@@ -20,11 +20,17 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(tuple(updated_state.shape), (8, 8))
         self.assertFalse(torch.equal(initial_state, updated_state))
 
+    def test_policy_output_has_gradient_through_plasticity(self) -> None:
+        policy = MetODSPolicy(neuron_count=8, recursion_depth=2)
+        logits, _ = policy(torch.ones(14), policy.initial_state())
+        logits.square().sum().backward()
+        self.assertIsNotNone(policy.plasticity.grad)
+        self.assertGreater(float(policy.plasticity.grad.abs().sum()), 0.0)
+
     def test_metods_meta_parameters_receive_gradients(self) -> None:
         policy = MetODSPolicy(neuron_count=8, recursion_depth=2)
         logits, state = policy(torch.ones(14), policy.initial_state())
         (logits.square().sum() + state.square().sum()).backward()
-        self.assertIsNotNone(policy.plasticity.grad)
         self.assertIsNotNone(policy.kappa.grad)
         self.assertIsNotNone(policy.beta.grad)
 
