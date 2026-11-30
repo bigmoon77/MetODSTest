@@ -17,6 +17,8 @@ from src.maze import MazeEnv
 def set_seed(seed: int) -> None:
     random.seed(seed)
     torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 def discounted_returns(rewards: list[float], gamma: float) -> torch.Tensor:
@@ -38,22 +40,25 @@ def run_episode(
     policy: nn.Module,
     seed: int,
     deterministic: bool = False,
-) -> tuple[list[torch.Tensor], list[float], dict[str, float]]:
+) -> tuple[list[torch.Tensor], list[torch.Tensor], list[float], dict[str, float]]:
     environment = MazeEnv(seed=seed)
     observation = environment.reset()
+    device = next(policy.parameters()).device
     state = policy.initial_state()
     log_probabilities: list[torch.Tensor] = []
+    entropies: list[torch.Tensor] = []
     rewards: list[float] = []
 
     done = False
     while not done:
-        logits, state = policy(observation, state)
-        action, log_probability = sample_action(
+        logits, state = policy(observation.to(device), state)
+        action, log_probability, entropy = sample_action(
             logits,
             deterministic=deterministic,
         )
         observation, reward, done = environment.step(action)
         log_probabilities.append(log_probability)
+        entropies.append(entropy)
         rewards.append(reward)
 
     first_reward = (
@@ -66,7 +71,7 @@ def run_episode(
         "success": float(environment.first_reward_step is not None),
         "cumulative_reward": environment.total_reward,
     }
-    return log_probabilities, rewards, metrics
+    return log_probabilities, entropies, rewards, metrics
 
 
 def train_policy(
@@ -75,6 +80,7 @@ def train_policy(
     seed: int,
     learning_rate: float,
     gamma: float,
+    entropy_coefficient: float,
     output_dir: Path,
     agent_name: str,
     eval_episodes: int,
@@ -86,15 +92,18 @@ def train_policy(
 
     for episode in range(1, episodes + 1):
         episode_seed = seed * 1_000_003 + episode
-        log_probabilities, rewards, _ = run_episode(
+        log_probabilities, entropies, rewards, _ = run_episode(
             policy,
             seed=episode_seed,
         )
-        returns = discounted_returns(rewards, gamma)
-        log_probability_tensor = torch.stack(log_probabilities)
-        loss = -(log_probability_tensor * returns).sum() / max(
-            len(log_probabilities), 1
+        returns = discounted_returns(rewards, gamma).to(
+            log_probabilities[0].device
         )
+        log_probability_tensor = torch.stack(log_probabilities)
+        entropy_tensor = torch.stack(entropies)
+        policy_loss = -(log_probability_tensor * returns).mean()
+        entropy_loss = -entropy_coefficient * entropy_tensor.mean()
+        loss = policy_loss + entropy_loss
 
         optimizer.zero_grad()
         loss.backward()
@@ -144,12 +153,15 @@ def evaluate(
     episodes: int,
     seed: int,
 ) -> dict[str, float]:
+    if episodes < 1:
+        raise ValueError("episodes must be positive")
+
     first_rewards: list[float] = []
     successes: list[float] = []
     cumulative_rewards: list[float] = []
 
     for episode in range(episodes):
-        _, _, metrics = run_episode(
+        _, _, _, metrics = run_episode(
             policy,
             seed=seed + episode,
             deterministic=True,
@@ -174,6 +186,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--gamma", type=float, default=0.99)
+    parser.add_argument("--entropy-coefficient", type=float, default=0.01)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--output-dir", type=Path, default=Path("results"))
     parser.add_argument("--neurons", type=int, default=32)
     parser.add_argument("--recursion-depth", type=int, default=2)
@@ -186,16 +200,29 @@ def main() -> None:
         raise ValueError("episode counts must be positive")
     if arguments.eval_interval < 1:
         raise ValueError("eval interval must be positive")
+    if arguments.entropy_coefficient < 0.0:
+        raise ValueError("entropy coefficient must be non-negative")
+
+    if arguments.device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but is not available")
+    device = (
+        torch.device("cuda")
+        if arguments.device == "cuda"
+        or (arguments.device == "auto" and torch.cuda.is_available())
+        else torch.device("cpu")
+    )
+    print(f"device={device}", flush=True)
 
     if arguments.agent in ("both", "static"):
         set_seed(arguments.seed)
-        static_policy = StaticFCPolicy()
+        static_policy = StaticFCPolicy().to(device)
         train_policy(
             static_policy,
             episodes=arguments.episodes,
             seed=arguments.seed,
             learning_rate=arguments.learning_rate,
             gamma=arguments.gamma,
+            entropy_coefficient=arguments.entropy_coefficient,
             output_dir=arguments.output_dir,
             agent_name="static_fc",
             eval_episodes=arguments.eval_episodes,
@@ -207,13 +234,14 @@ def main() -> None:
         metods_policy = MetODSPolicy(
             neuron_count=arguments.neurons,
             recursion_depth=arguments.recursion_depth,
-        )
+        ).to(device)
         train_policy(
             metods_policy,
             episodes=arguments.episodes,
             seed=arguments.seed,
             learning_rate=arguments.learning_rate,
             gamma=arguments.gamma,
+            entropy_coefficient=arguments.entropy_coefficient,
             output_dir=arguments.output_dir,
             agent_name="metods",
             eval_episodes=arguments.eval_episodes,
