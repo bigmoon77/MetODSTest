@@ -31,7 +31,7 @@ python -m src.train --agent both --episodes 2000 --eval-episodes 100
 A quick smoke-scale study:
 
 ```bash
-python -m src.experiments --seeds 1,2 --episodes 300 --eval-episodes 30 --eval-interval 100
+python -m src.experiments --seeds 1,2 --episodes 300 --eval-episodes 30 --eval-interval 100 --conditions local_sparse,global_sparse --agents static_fc,gru_fc,metods
 ```
 
 A broader comparison with five independent training seeds:
