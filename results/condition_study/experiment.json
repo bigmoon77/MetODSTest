@@ -1,0 +1,41 @@
+{
+  "created_utc": "2026-11-30T14:45:41.758080+00:00",
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "seeds": [
+    1,
+    2
+  ],
+  "episodes": 300,
+  "evaluation_episodes": 30,
+  "evaluation_interval": 100,
+  "agents": [
+    "static_fc",
+    "gru_fc",
+    "metods"
+  ],
+  "conditions": {
+    "local_sparse": {
+      "size": 9,
+      "horizon": 100,
+      "observation_mode": "local",
+      "reward_mode": "sparse",
+      "hypothesis": "Reference condition: local partial observation and sparse reward."
+    },
+    "global_sparse": {
+      "size": 9,
+      "horizon": 100,
+      "observation_mode": "global",
+      "reward_mode": "sparse",
+      "hypothesis": "Full map and position may reduce partial-observation memory demand."
+    }
+  },
+  "hyperparameters": {
+    "learning_rate": 0.001,
+    "gamma": 0.99,
+    "entropy_coefficient": 0.01,
+    "metods_neurons": 32,
+    "metods_recursion_depth": 2
+  },
+  "interpretation": "A condition favors MetODS only if its advantage over both static_fc and gru_fc is repeatable across training seeds. Compare learning curves and variability as well as final means."
+}

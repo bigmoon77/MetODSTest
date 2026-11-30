@@ -1,0 +1,48 @@
+{
+  "created_utc": "2026-11-30T15:34:35.331129+00:00",
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "seeds": [
+    1,
+    2
+  ],
+  "episodes": 300,
+  "evaluation_episodes": 30,
+  "evaluation_interval": 100,
+  "agents": [
+    "static_fc",
+    "gru_fc",
+    "metods"
+  ],
+  "conditions": {
+    "local_dense": {
+      "size": 9,
+      "horizon": 100,
+      "observation_mode": "local",
+      "reward_mode": "dense",
+      "hypothesis": "Dense distance-progress feedback may reduce the value of within-episode memory."
+    },
+    "large_maze_sparse": {
+      "size": 13,
+      "horizon": 100,
+      "observation_mode": "local",
+      "reward_mode": "sparse",
+      "hypothesis": "Changing maze size alone tests whether a larger spatial search area favors within-episode adaptation."
+    },
+    "long_horizon_sparse": {
+      "size": 9,
+      "horizon": 160,
+      "observation_mode": "local",
+      "reward_mode": "sparse",
+      "hypothesis": "Changing horizon alone tests whether additional time to accumulate and use experience favors MetODS."
+    }
+  },
+  "hyperparameters": {
+    "learning_rate": 0.001,
+    "gamma": 0.99,
+    "entropy_coefficient": 0.01,
+    "metods_neurons": 32,
+    "metods_recursion_depth": 2
+  },
+  "interpretation": "A condition favors MetODS only if its advantage over both static_fc and gru_fc is repeatable across training seeds. Compare learning curves and variability as well as final means."
+}
