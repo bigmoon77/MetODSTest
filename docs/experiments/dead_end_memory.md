@@ -94,7 +94,7 @@ The key limitation is task sensitivity. In this maze distribution, policies rare
 
 The current revisit metric only counts re-entry into a dead-end cell. It does not measure revisiting ordinary corridor cells, remembering which branches have been fully searched, or selecting a new branch after discovering that another branch was unproductive.
 
-## Follow-up experiment proposal: controlled high-branching exploration
+## Follow-up experiment: controlled high-branching exploration (implemented)
 
 The next experiment should increase the amount of exploration history that can be useful, while preserving partial observability and keeping the three policy inputs identical.
 
@@ -108,7 +108,9 @@ Proposed design changes:
 6. Retain success, first reward step, cumulative reward, unique dead ends, dead-end revisits, and visited-cell ratio. Add branch coverage (distinct dead-end branches entered divided by available dead-end branches) and repeated branch-entry count, if branch identity can be defined unambiguously by the environment.
 7. Inspect per-seed and per-maze distributions, not only means. Increase to at least 10 training seeds if the revised task produces enough exploration events to make the memory metrics informative.
 
-This is a proposed next experiment, not an implemented condition. Before launching a large run, add environment tests that verify the requested dead-end count, connectivity, fixed hidden goal, identical observations, and matched maze generation. Run a short smoke test and inspect actual exploration coverage first.
+This follow-up is now implemented as the `high_branching_memory` condition in `src/experiments.py`, using `src/high_branching_maze.py`. Tests in `tests/test_high_branching_maze.py` cover the requested branch count, connectivity, hidden goal placement, local observation shape, deterministic matched generation, and branch metrics. The experiment writes per-maze evaluation records to `evaluation_mazes.csv` so branch coverage and maze difficulty can be inspected individually. Run the smoke test and inspect actual exploration coverage before starting the 10-seed study.
+
+See [high_branching_memory.md](high_branching_memory.md) for the run protocol and interpretation rules.
 
 ## Run command
 
