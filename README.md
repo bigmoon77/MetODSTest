@@ -67,7 +67,7 @@ The output directory (default `results/condition_study/`) contains:
 - `experiment.json`: complete run configuration, hypotheses, device, PyTorch version, seeds, and hyperparameters.
 - `runs.csv`: final evaluation result for every condition × agent × training seed, including parameter count and dead-end exploration metrics.
 - `summary.csv`: mean and standard deviation across training seeds for each condition and agent.
-- `advantages.csv`: MetODS minus each baseline for success/reward, baseline minus MetODS for first-reward steps, and baseline minus MetODS for dead-end revisits. Positive values favor MetODS.
+- `advantages.csv`: MetODS minus each baseline for success/reward, baseline minus MetODS for first-reward steps, baseline minus MetODS for dead-end revisits and repeated branch entries, and MetODS minus baseline for branch coverage. Positive values favor MetODS.
 - `learning_curves.csv`: evaluation history throughout training, retaining condition, agent, and seed.
 - `evaluation_mazes.csv`: per-evaluation-maze outcomes and exploration metrics, including maze seed, branch coverage, repeated branch entries, initial goal distance, and free-cell count.
 - `<condition>/<agent>/seed_<N>/model.pt`: trained model checkpoint.
