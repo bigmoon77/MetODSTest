@@ -56,6 +56,7 @@ Available conditions:
 | `large_maze_sparse` | Local 3x3 | Goal only | 13x13, 100 steps | Does maze size alone increase the value of accumulated experience? |
 | `long_horizon_sparse` | Local 3x3 | Goal only | 9x9, 160 steps | Does a longer episode alone favor within-episode adaptation? |
 | `dead_end_memory` | Local 3x3 | Hidden fixed goal; revisit penalty | 9x9, 160 steps | Does persistent memory reduce repeated dead-end exploration? |
+| `high_branching_memory` | Local 3x3 | Hidden fixed goal at a dead-end; revisit penalty | 13x13, 240 steps; 8-12 non-goal dead ends | Does persistent memory help track a larger set of explored branches? |
 
 The goal remains hidden in all conditions. Dense reward adds a small shortest-path-distance progress signal; the +10 goal reward remains. Cross-condition cumulative rewards should not be compared directly because reward scales differ.
 
@@ -68,9 +69,10 @@ The output directory (default `results/condition_study/`) contains:
 - `summary.csv`: mean and standard deviation across training seeds for each condition and agent.
 - `advantages.csv`: MetODS minus each baseline for success/reward, baseline minus MetODS for first-reward steps, and baseline minus MetODS for dead-end revisits. Positive values favor MetODS.
 - `learning_curves.csv`: evaluation history throughout training, retaining condition, agent, and seed.
+- `evaluation_mazes.csv`: per-evaluation-maze outcomes and exploration metrics, including maze seed, branch coverage, repeated branch entries, initial goal distance, and free-cell count.
 - `<condition>/<agent>/seed_<N>/model.pt`: trained model checkpoint.
 
-The evaluation mazes are deterministic and shared across agents within the same condition and seed. Training seeds are independent. Evaluation is deterministic (argmax action selection). The dead_end_memory task keeps the goal fixed for the episode, does not relocate the agent after success, and records unique dead ends and revisits. Re-entering an already discovered dead end incurs a penalty. The dead-end metrics are zero for the other conditions.
+The evaluation mazes are deterministic and shared across agents within the same condition and seed. Training seeds are independent. Evaluation is deterministic (argmax action selection). The high-branching condition reserves one dead-end endpoint for the hidden goal and generates 8-12 additional dead-end branches. It retains the 14-value local observation.  The dead_end_memory task keeps the goal fixed for the episode, does not relocate the agent after success, and records unique dead ends and revisits. Re-entering an already discovered dead end incurs a penalty. The dead-end metrics are zero for the other conditions.
 
 ## How to decide that a condition favors MetODS
 
@@ -89,7 +91,19 @@ Do not judge from one run or from Static FC alone.
 py -m unittest discover -s tests -v
 ```
 
-See [docs/design.md](docs/design.md) for the detailed experimental rationale and interpretation rules, and [docs/experiments/dead_end_memory.md](docs/experiments/dead_end_memory.md) for the dead-end memory protocol.
+Run the high-branching condition with:
+
+```bash
+py -m src.experiments --seeds 1,2,3,4,5,6,7,8,9,10 --episodes 1000 --eval-episodes 50 --eval-interval 100 --conditions high_branching_memory --agents static_fc,gru_fc,metods --output-dir results/high_branching_memory
+```
+
+Before the full run, use a smoke test:
+
+```bash
+py -m src.experiments --seeds 1 --episodes 2 --eval-episodes 2 --eval-interval 1 --conditions high_branching_memory --agents static_fc,gru_fc,metods --output-dir results/high_branching_memory_smoke
+```
+
+See [docs/design.md](docs/design.md) for the detailed experimental rationale and interpretation rules, [docs/experiments/dead_end_memory.md](docs/experiments/dead_end_memory.md) for the first task's results, and [docs/experiments/high_branching_memory.md](docs/experiments/high_branching_memory.md) for the new protocol.
 
 ## Reference
 
