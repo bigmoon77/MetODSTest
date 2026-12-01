@@ -35,7 +35,7 @@ The standard output files remain available:
 
 - `runs.csv`: final per-training-seed metrics.
 - `summary.csv`: mean and standard deviation across training seeds.
-- `advantages.csv`: paired MetODS comparisons against Static FC and GRU-FC.
+- `advantages.csv`: paired MetODS comparisons against Static FC and GRU-FC, including branch-coverage and repeated-branch-entry deltas.
 - `learning_curves.csv`: periodic evaluation averages.
 - `experiment.json`: task configuration, seeds, hyperparameters, device, and software version.
 - Per-run `model.pt`: trained policy checkpoint.
