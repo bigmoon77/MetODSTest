@@ -71,7 +71,7 @@ For every condition × agent × training seed:
 Files:
 - `runs.csv`: final metrics per independent run.
 - `summary.csv`: mean and standard deviation across training seeds.
-- `advantages.csv`: per-condition MetODS advantage over Static FC and GRU-FC. Positive success/reward deltas favor MetODS; positive first-reward-step and dead-end-revisit deltas are defined as baseline minus MetODS, so positive also favors MetODS.
+- `advantages.csv`: per-condition MetODS advantage over Static FC and GRU-FC. Positive success/reward and branch-coverage deltas favor MetODS; positive first-reward-step, dead-end-revisit, and repeated-branch-entry deltas are defined as baseline minus MetODS, so positive also favors MetODS.
 - `learning_curves.csv`: periodic evaluation metrics, retaining seed and condition.
 - `evaluation_mazes.csv`: per-maze evaluation records for distribution and difficulty analysis.
 - `experiment.json`: all experiment settings and condition hypotheses.
