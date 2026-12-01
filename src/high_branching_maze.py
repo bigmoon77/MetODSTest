@@ -35,14 +35,44 @@ class HighBranchingMazeEnv(DeadEndMazeEnv):
         super().__init__(size=size, horizon=horizon, seed=seed)
 
     def _generate_maze(self) -> None:
+        target_minimum = self.min_dead_ends + 1
+        target_maximum = self.max_dead_ends + 1
         for _ in range(self.generation_attempts):
             MazeEnv._generate_maze(self)
+            target_count = self._rng.randint(target_minimum, target_maximum)
             dead_end_count = sum(
                 1 for cell in self.free_cells if self._degree(self.maze, cell) == 1
             )
-            # One leaf is reserved for the hidden goal.
-            if self.min_dead_ends + 1 <= dead_end_count <= self.max_dead_ends + 1:
+            if dead_end_count > target_count:
+                continue
+
+            while dead_end_count < target_count:
+                spur_candidates: list[tuple[int, int]] = []
+                for row in range(1, self.size - 1):
+                    for col in range(1, self.size - 1):
+                        cell = (row, col)
+                        if not self.maze[row][col]:
+                            continue
+                        open_neighbors = [
+                            (row + delta_row, col + delta_col)
+                            for delta_row, delta_col in ACTION_DELTAS
+                            if not self.maze[row + delta_row][col + delta_col]
+                        ]
+                        if (
+                            len(open_neighbors) == 1
+                            and self._degree(self.maze, open_neighbors[0]) >= 2
+                        ):
+                            spur_candidates.append(cell)
+                if not spur_candidates:
+                    break
+                spur = self._rng.choice(spur_candidates)
+                self.maze[spur[0]][spur[1]] = False
+                self.free_cells.append(spur)
+                dead_end_count += 1
+
+            if target_minimum <= dead_end_count <= target_maximum:
                 return
+
         raise RuntimeError(
             f"could not generate {self.min_dead_ends}-{self.max_dead_ends} "
             f"non-goal dead ends in {self.generation_attempts} attempts"
