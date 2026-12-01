@@ -504,6 +504,8 @@ def main() -> None:
                 "first_reward_step_delta": [],
                 "cumulative_reward_delta": [],
                 "dead_end_revisits_delta": [],
+                "branch_coverage_delta": [],
+                "repeated_branch_entries_delta": [],
             }
             for seed in seeds:
                 pair = by_run.get((condition_name, seed), {})
@@ -524,6 +526,12 @@ def main() -> None:
                 deltas["dead_end_revisits_delta"].append(
                     float(baseline_result["dead_end_revisits"]) - float(metods_result["dead_end_revisits"])
                 )
+                deltas["branch_coverage_delta"].append(
+                    float(metods_result["branch_coverage"]) - float(baseline_result["branch_coverage"])
+                )
+                deltas["repeated_branch_entries_delta"].append(
+                    float(baseline_result["repeated_branch_entries"]) - float(metods_result["repeated_branch_entries"])
+                )
             row: dict[str, Any] = {
                 "condition": condition_name,
                 "comparison": f"metods_vs_{baseline_name}",
@@ -542,7 +550,9 @@ def main() -> None:
          "success_rate_delta_mean", "success_rate_delta_std",
          "first_reward_step_delta_mean", "first_reward_step_delta_std",
          "cumulative_reward_delta_mean", "cumulative_reward_delta_std",
-         "dead_end_revisits_delta_mean", "dead_end_revisits_delta_std"],
+         "dead_end_revisits_delta_mean", "dead_end_revisits_delta_std",
+         "branch_coverage_delta_mean", "branch_coverage_delta_std",
+         "repeated_branch_entries_delta_mean", "repeated_branch_entries_delta_std"],
     )
 
     write_csv(
