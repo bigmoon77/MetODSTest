@@ -171,6 +171,8 @@ def evaluate(
     episodes: int,
     seed: int,
     device: torch.device,
+    maze_rows: list[dict[str, Any]] | None = None,
+    context: dict[str, Any] | None = None,
 ) -> dict[str, float]:
     metric_names = (
         "success_rate", "first_reward_step", "cumulative_reward",
@@ -180,9 +182,17 @@ def evaluate(
     )
     values: dict[str, list[float]] = {name: [] for name in metric_names}
     for episode in range(episodes):
+        maze_seed = seed + episode
         _, _, _, metrics = run_episode(
-            policy, condition, seed + episode, device, deterministic=True
+            policy, condition, maze_seed, device, deterministic=True
         )
+        if maze_rows is not None:
+            maze_rows.append({
+                **(context or {}),
+                "evaluation_episode": episode,
+                "maze_seed": maze_seed,
+                **metrics,
+            })
         values["success_rate"].append(metrics["success"])
         values["first_reward_step"].append(metrics["first_reward_step"])
         values["cumulative_reward"].append(metrics["cumulative_reward"])
@@ -204,6 +214,7 @@ def train_one(
     entropy_coefficient: float,
     device: torch.device,
     curve_rows: list[dict[str, Any]],
+    maze_rows: list[dict[str, Any]],
     run_dir: Path,
 ) -> dict[str, float]:
     optimizer = torch.optim.Adam(policy.parameters(), lr=learning_rate)
@@ -227,7 +238,12 @@ def train_one(
         if episode % eval_interval == 0 or episode == episodes:
             final_metrics = evaluate(
                 policy, condition, eval_episodes,
-                seed + 50_000_000 + episode * 10_000, device
+                seed + 50_000_000 + episode * 10_000, device,
+                maze_rows=maze_rows,
+                context={
+                    "condition": condition["name"], "agent": agent_name,
+                    "training_seed": seed, "training_episode": episode,
+                },
             )
             row: dict[str, Any] = {
                 "condition": condition["name"], "agent": agent_name,
@@ -358,6 +374,7 @@ def main() -> None:
 
     run_rows: list[dict[str, Any]] = []
     curve_rows: list[dict[str, Any]] = []
+    maze_rows: list[dict[str, Any]] = []
     total_runs = len(seeds) * len(condition_names) * len(agent_names)
     completed_runs = 0
 
@@ -385,7 +402,7 @@ def main() -> None:
                     policy, condition, agent_name, seed,
                     args.episodes, args.eval_episodes, args.eval_interval,
                     args.learning_rate, args.gamma, args.entropy_coefficient,
-                    device, curve_rows, run_dir,
+                    device, curve_rows, maze_rows, run_dir,
                 )
                 run_rows.append({
                     "condition": condition_name,
@@ -422,6 +439,16 @@ def main() -> None:
          "repeated_branch_entries_mean", "repeated_branch_entries_std",
          "goal_distance_mean", "goal_distance_std",
          "maze_free_cells_mean", "maze_free_cells_std"],
+                )
+                write_csv(
+                    args.output_dir / "evaluation_mazes.csv",
+                    maze_rows,
+                    ["condition", "agent", "training_seed", "training_episode",
+                     "evaluation_episode", "maze_seed", "success", "first_reward_step",
+                     "cumulative_reward", "dead_end_visits", "dead_end_revisits",
+                     "unique_dead_ends", "total_dead_ends", "visited_cell_ratio",
+                     "branch_coverage", "repeated_branch_entries", "goal_distance",
+                     "maze_free_cells"],
                 )
                 write_csv(
                     args.output_dir / "learning_curves.csv",
@@ -518,6 +545,16 @@ def main() -> None:
          "dead_end_revisits_delta_mean", "dead_end_revisits_delta_std"],
     )
 
+    write_csv(
+        args.output_dir / "evaluation_mazes.csv",
+        maze_rows,
+        ["condition", "agent", "training_seed", "training_episode",
+         "evaluation_episode", "maze_seed", "success", "first_reward_step",
+         "cumulative_reward", "dead_end_visits", "dead_end_revisits",
+         "unique_dead_ends", "total_dead_ends", "visited_cell_ratio",
+         "branch_coverage", "repeated_branch_entries", "goal_distance",
+         "maze_free_cells"],
+    )
     write_csv(
         args.output_dir / "learning_curves.csv",
         curve_rows,
