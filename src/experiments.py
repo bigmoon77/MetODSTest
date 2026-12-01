@@ -16,6 +16,7 @@ from torch import nn
 
 from src.agents import MetODSPolicy, RecurrentFCPolicy, StaticFCPolicy, sample_action
 from src.dead_end_maze import DeadEndMazeEnv
+from src.high_branching_maze import HighBranchingMazeEnv
 from src.maze import MazeEnv
 
 
@@ -44,6 +45,11 @@ CONDITIONS: dict[str, dict[str, Any]] = {
         "size": 9, "horizon": 160, "observation_mode": "local", "reward_mode": "sparse",
         "task_mode": "dead_end_memory",
         "hypothesis": "A fixed hidden goal and measurable dead-end revisits test whether within-episode memory helps avoid repeating failed exploration.",
+    },
+    "high_branching_memory": {
+        "size": 13, "horizon": 240, "observation_mode": "local", "reward_mode": "sparse",
+        "task_mode": "high_branching_memory", "min_dead_ends": 8, "max_dead_ends": 12,
+        "hypothesis": "A fixed hidden goal at a dead-end and 8-12 other dead-end branches increase the amount of exploration history available for within-episode memory.",
     },
 }
 
@@ -86,12 +92,23 @@ def run_episode(
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[float], dict[str, float]]:
     if condition.get("task_mode") == "dead_end_memory":
         environment = DeadEndMazeEnv(size=condition["size"], horizon=condition["horizon"], seed=seed)
+    elif condition.get("task_mode") == "high_branching_memory":
+        environment = HighBranchingMazeEnv(
+            size=condition["size"], horizon=condition["horizon"], seed=seed,
+            min_dead_ends=condition["min_dead_ends"],
+            max_dead_ends=condition["max_dead_ends"],
+        )
     else:
         environment = MazeEnv(seed=seed, **{
             key: condition[key]
             for key in ("size", "horizon", "observation_mode", "reward_mode")
         })
     observation = environment.reset()
+    initial_goal_distance = (
+        float(environment._distance_to_goal(environment.position))
+        if hasattr(environment, "_distance_to_goal") else 0.0
+    )
+    maze_free_cells = float(len(environment.free_cells))
     state = policy.initial_state()
     log_probabilities: list[torch.Tensor] = []
     entropies: list[torch.Tensor] = []
@@ -121,6 +138,13 @@ def run_episode(
         "unique_dead_ends": float(getattr(environment, "unique_dead_end_count", 0)),
         "total_dead_ends": float(getattr(environment, "total_dead_end_count", 0)),
         "visited_cell_ratio": float(getattr(environment, "visited_cell_ratio", 0.0)),
+        "branch_coverage": float(
+            environment.unique_dead_end_count / environment.total_dead_end_count
+            if getattr(environment, "total_dead_end_count", 0) else 0.0
+        ),
+        "repeated_branch_entries": float(getattr(environment, "dead_end_revisits", 0)),
+        "goal_distance": initial_goal_distance,
+        "maze_free_cells": maze_free_cells,
     }
     return log_probabilities, entropies, rewards, metrics
 
@@ -151,7 +175,8 @@ def evaluate(
     metric_names = (
         "success_rate", "first_reward_step", "cumulative_reward",
         "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
-        "total_dead_ends", "visited_cell_ratio",
+        "total_dead_ends", "visited_cell_ratio", "branch_coverage",
+        "repeated_branch_entries", "goal_distance", "maze_free_cells",
     )
     values: dict[str, list[float]] = {name: [] for name in metric_names}
     for episode in range(episodes):
@@ -234,7 +259,8 @@ def summarize(run_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     metrics = (
         "success_rate", "first_reward_step", "cumulative_reward",
         "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
-        "total_dead_ends", "visited_cell_ratio",
+        "total_dead_ends", "visited_cell_ratio", "branch_coverage",
+        "repeated_branch_entries", "goal_distance", "maze_free_cells",
     )
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in run_rows:
@@ -377,7 +403,8 @@ def main() -> None:
                     ["condition", "agent", "seed", "parameter_count",
                      "success_rate", "first_reward_step", "cumulative_reward",
          "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
-         "total_dead_ends", "visited_cell_ratio"],
+         "total_dead_ends", "visited_cell_ratio", "branch_coverage",
+                     "repeated_branch_entries", "goal_distance", "maze_free_cells"],
                 )
                 write_csv(
                     args.output_dir / "summary.csv",
@@ -390,7 +417,11 @@ def main() -> None:
          "dead_end_revisits_mean", "dead_end_revisits_std",
          "unique_dead_ends_mean", "unique_dead_ends_std",
          "total_dead_ends_mean", "total_dead_ends_std",
-         "visited_cell_ratio_mean", "visited_cell_ratio_std"],
+         "visited_cell_ratio_mean", "visited_cell_ratio_std",
+         "branch_coverage_mean", "branch_coverage_std",
+         "repeated_branch_entries_mean", "repeated_branch_entries_std",
+         "goal_distance_mean", "goal_distance_std",
+         "maze_free_cells_mean", "maze_free_cells_std"],
                 )
                 write_csv(
                     args.output_dir / "learning_curves.csv",
@@ -398,7 +429,8 @@ def main() -> None:
                     ["condition", "agent", "seed", "episode",
                      "success_rate", "first_reward_step", "cumulative_reward",
          "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
-         "total_dead_ends", "visited_cell_ratio"],
+         "total_dead_ends", "visited_cell_ratio", "branch_coverage",
+                     "repeated_branch_entries", "goal_distance", "maze_free_cells"],
                 )
                 print(f"completed_runs={completed_runs}/{total_runs}", flush=True)
 
@@ -408,7 +440,8 @@ def main() -> None:
         ["condition", "agent", "seed", "parameter_count",
          "success_rate", "first_reward_step", "cumulative_reward",
          "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
-         "total_dead_ends", "visited_cell_ratio"],
+         "total_dead_ends", "visited_cell_ratio", "branch_coverage",
+                     "repeated_branch_entries", "goal_distance", "maze_free_cells"],
     )
     write_csv(
         args.output_dir / "summary.csv",
@@ -421,7 +454,11 @@ def main() -> None:
          "dead_end_revisits_mean", "dead_end_revisits_std",
          "unique_dead_ends_mean", "unique_dead_ends_std",
          "total_dead_ends_mean", "total_dead_ends_std",
-         "visited_cell_ratio_mean", "visited_cell_ratio_std"],
+         "visited_cell_ratio_mean", "visited_cell_ratio_std",
+         "branch_coverage_mean", "branch_coverage_std",
+         "repeated_branch_entries_mean", "repeated_branch_entries_std",
+         "goal_distance_mean", "goal_distance_std",
+         "maze_free_cells_mean", "maze_free_cells_std"],
     )
 
     # Positive deltas consistently mean that MetODS is better.
@@ -487,7 +524,8 @@ def main() -> None:
         ["condition", "agent", "seed", "episode",
          "success_rate", "first_reward_step", "cumulative_reward",
          "dead_end_visits", "dead_end_revisits", "unique_dead_ends",
-         "total_dead_ends", "visited_cell_ratio"],
+         "total_dead_ends", "visited_cell_ratio", "branch_coverage",
+                     "repeated_branch_entries", "goal_distance", "maze_free_cells"],
     )
     print(f"results_saved={args.output_dir.resolve()}", flush=True)
 
