@@ -1,0 +1,7 @@
+condition,agent,seed,episode,success_rate,first_reward_step,cumulative_reward,dead_end_visits,dead_end_revisits,unique_dead_ends,total_dead_ends,visited_cell_ratio
+dead_end_memory,static_fc,1,1,0.0,160.0,0.0,0.0,0.0,0.0,3.0,0.14264112903225806
+dead_end_memory,static_fc,1,2,0.0,160.0,0.0,0.0,0.0,0.0,2.0,0.06401209677419355
+dead_end_memory,gru_fc,1,1,0.0,160.0,0.0,0.0,0.0,0.0,3.0,0.06300403225806452
+dead_end_memory,gru_fc,1,2,0.0,160.0,0.0,0.0,0.0,0.0,2.0,0.09526209677419355
+dead_end_memory,metods,1,1,0.0,160.0,0.0,0.0,0.0,0.0,3.0,0.09425403225806452
+dead_end_memory,metods,1,2,0.0,160.0,0.0,0.0,0.0,0.0,2.0,0.07963709677419355

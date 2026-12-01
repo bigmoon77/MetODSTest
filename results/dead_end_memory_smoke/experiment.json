@@ -1,0 +1,34 @@
+{
+  "created_utc": "2026-11-30T16:38:57.367154+00:00",
+  "device": "cpu",
+  "torch_version": "2.15.0+cpu",
+  "seeds": [
+    1
+  ],
+  "episodes": 2,
+  "evaluation_episodes": 2,
+  "evaluation_interval": 1,
+  "agents": [
+    "static_fc",
+    "gru_fc",
+    "metods"
+  ],
+  "conditions": {
+    "dead_end_memory": {
+      "size": 9,
+      "horizon": 160,
+      "observation_mode": "local",
+      "reward_mode": "sparse",
+      "task_mode": "dead_end_memory",
+      "hypothesis": "A fixed hidden goal and measurable dead-end revisits test whether within-episode memory helps avoid repeating failed exploration."
+    }
+  },
+  "hyperparameters": {
+    "learning_rate": 0.001,
+    "gamma": 0.99,
+    "entropy_coefficient": 0.01,
+    "metods_neurons": 32,
+    "metods_recursion_depth": 2
+  },
+  "interpretation": "A condition favors MetODS only if its advantage over both static_fc and gru_fc is repeatable across training seeds. Compare learning curves and variability as well as final means."
+}
